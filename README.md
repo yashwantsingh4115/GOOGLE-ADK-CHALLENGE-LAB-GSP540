@@ -27,7 +27,7 @@
 Run the automated setup directly in Google Cloud Shell without cloning or editing files manually:
 
 ```bash
-curl -sL [https://raw.githubusercontent.com/yashwantsingh4115/GOOGLE-ADK-CHALLENGE-LAB-GSP540/main/setup.sh](https://raw.githubusercontent.com/yashwantsingh4115/GOOGLE-ADK-CHALLENGE-LAB-GSP540/main/setup.sh) -o setup.sh && bash setup.sh
+curl -sL https://raw.githubusercontent.com/yashwantsingh4115/GOOGLE-ADK-CHALLENGE-LAB-GSP540/main/setup.sh -o setup.sh && bash setup.sh
 ```
 
 ### Option 2: Complete Reference Guide (PDF)
