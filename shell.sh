@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # ==============================================================================
 #  GOOGLE SKILLS LABS AUTOMATOR — FULL ANIMATED CYBER-EDITION
-#  Zero API Key • Zero Login • Live Student Name & Email Detection
-#  Engineered by: Yashwant Singh (@yashwantsingh4115)
+#  Zero API Key • Zero Login • Live Student Detection • Real Error Diagnostics
+#  Made by: Yashwant Singh (@yashwantsingh4115)
 #  LinkedIn : https://www.linkedin.com/in/yashwantsingh4115/
 #  GitHub   : https://github.com/yashwantsingh4115
+#  Repo     : https://github.com/yashwantsingh4115/Google-Skills-Automator/tree/main
 # ==============================================================================
 
 CYAN='\033[1;36m'
@@ -66,12 +67,21 @@ echo -e "${RESET}"
 type_line "  ⚡ GOOGLE SKILLS LABS AUTOMATOR — Made by Yashwant Singh (@yashwantsingh4115)" 0.01
 echo -e "  ${BRIGHT_CYAN}🔗 LinkedIn :${RESET} ${DIM}https://www.linkedin.com/in/yashwantsingh4115/${RESET}"
 echo -e "  ${BRIGHT_CYAN}💻 GitHub   :${RESET} ${DIM}https://github.com/yashwantsingh4115${RESET}"
+echo -e "  ${BRIGHT_CYAN}📦 Repo     :${RESET} ${DIM}https://github.com/yashwantsingh4115/Google-Skills-Automator/tree/main${RESET}"
 echo -e "  ${DIM}──────────────────────────────────────────────────────────────────────────${RESET}"
 
 boot_bar "Initializing Cloud Shell Telemetry"
 
 export PROJECT_ID="${DEVSHELL_PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"
 export USER_EMAIL="$(gcloud config get-value account 2>/dev/null)"
+
+if [ -z "$PROJECT_ID" ]; then
+  echo -e "\n  ${RED}✖ CRITICAL ERROR: No active GCP Project ID detected in Cloud Shell.${RESET}"
+  echo -e "  ${GOLD}↳ Reason:${RESET} DEVSHELL_PROJECT_ID is empty and gcloud default project is unset."
+  echo -e "  ${CYAN}↳ Fix   :${RESET} Run 'gcloud config set project YOUR_PROJECT_ID' and re-run this script.\n"
+  exit 1
+fi
+
 gcloud config set project "$PROJECT_ID" --quiet 2>/dev/null
 
 # Auto-detect Student Name (from OAuth profile or formatted Qwiklabs student ID)
@@ -124,6 +134,7 @@ echo -e "  ${CYAN}╚═══════════════════�
 # 2. UNLIMITED PASTE BUFFER EDITOR
 # ==============================================================================
 > /tmp/lab.txt
+> /tmp/automator_errors.log
 echo -e "  ${MAGENTA}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${RESET}"
 echo -e "  ${MAGENTA}┃${RESET} ${BOLD}📋 LAB INJECTION PROTOCOL (Zero Disconnect Unlimited Buffer)${RESET}             ${MAGENTA}┃${RESET}"
 echo -e "  ${MAGENTA}┃${RESET}  ${CYAN}1.${RESET} Lab page par Task 1 par click karein → ${BOLD}Ctrl+A${RESET} → ${BOLD}Ctrl+C${RESET}              ${MAGENTA}┃${RESET}"
@@ -134,7 +145,9 @@ read -rp "$(echo -e "  ${BRIGHT_CYAN}▶ Press ENTER to launch Nano Injection Bu
 nano -t /tmp/lab.txt < /dev/tty > /dev/tty
 
 if [ ! -s /tmp/lab.txt ]; then
-  echo -e "\n  ${RED}✖ Buffer empty. Aborting sequence.${RESET}"
+  echo -e "\n  ${RED}✖ INPUT ERROR: Lab buffer is empty.${RESET}"
+  echo -e "  ${GOLD}↳ Reason:${RESET} Nothing was pasted or saved inside the Nano editor."
+  echo -e "  ${CYAN}↳ Fix   :${RESET} Re-run the script, paste the full lab instructions, and press Ctrl+X -> Y -> Enter.\n"
   exit 1
 fi
 
@@ -164,19 +177,65 @@ zone = os.environ["ZONE"]
 bkt = os.environ["BUCKET"]
 user = os.environ["USER_EMAIL"]
 text = open("/tmp/lab.txt", encoding="utf-8", errors="ignore").read()
+err_log_path = "/tmp/automator_errors.log"
 
 SPINNERS = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+current_pct = 0
 
-def draw_progress(current, total, stage_label):
+def diagnose_error(raw_output, returncode):
+    low = raw_output.lower()
+    if "already exists" in low:
+        return "Resource already exists in this project (safe to ignore if created in an earlier run)."
+    if "api has not been used" in low or "is disabled" in low or "enable it by visiting" in low:
+        api_m = re.search(r"([a-z0-9-]+\.googleapis\.com)", raw_output)
+        api_name = api_m.group(1) if api_m else "required Google Cloud API"
+        return f"API Disabled: '{api_name}' is not enabled yet. Enable it via 'gcloud services enable {api_name}'."
+    if "permission denied" in low or "does not have" in low or "403" in low or "iam" in low:
+        return "Permission / IAM Error: The active student account lacks required IAM roles for this resource."
+    if "quota" in low or "resource_exhausted" in low or "429" in low:
+        return "Quota / Rate Limit Exceeded (HTTP 429): Regional capacity or API quota limit reached."
+    if "not found" in low or "could not fetch resource" in low or "404" in low:
+        return "Resource Not Found (404): A prerequisite resource, file, bucket, or zone/region name does not exist."
+    if "invalid value" in low or "unrecognized arguments" in low or "invalid argument" in low:
+        return "Invalid Command Argument: Flag syntax or parameter value (region/zone/CIDR/name) was rejected by GCP."
+    if "command not found" in low:
+        return "Missing CLI Tool: A required binary or package is not installed in this Cloud Shell environment."
+    if "no such file or directory" in low:
+        return "Missing File/Directory: Expected input script, config file, or dataset path was not found."
+    return f"Command exited with non-zero status code ({returncode}). Review the exact GCP error line below."
+
+def extract_real_error_lines(raw_output):
+    lines = [ln.strip() for ln in (raw_output or "").splitlines() if ln.strip()]
+    if not lines:
+        return ["No stderr/stdout message returned by the shell."]
+    priority = [ln for ln in lines if any(k in ln.upper() for k in ("ERROR:", "EXCEPTION", "FAILED", "DENIED", "NOT FOUND", "INVALID", "QUOTA", "SYNTAX"))]
+    selected = priority[-3:] if priority else lines[-3:]
+    return [ln[:140] for ln in selected]
+
+def animate_progress_to(target_pct, current_cmd, total_cmds):
+    global current_pct
+    target_pct = max(0, min(100, int(target_pct)))
     width = 30
-    filled = int(width * current / max(total, 1))
-    bar = "█" * filled + "░" * (width - filled)
-    pct = int(100 * current / max(total, 1))
-    sys.stdout.write(f"\r  {BRIGHT_CYAN}◈ OVERALL PROGRESS:{RESET} [{GREEN}{bar}{RESET}] {GOLD}{pct:3d}%{RESET} {DIM}({current}/{total} cmds){RESET}\n")
-    sys.stdout.flush()
+    sys.stdout.write("\033[?25l")
+    while current_pct < target_pct:
+        current_pct += 1
+        filled = int(width * current_pct / 100)
+        bar = "█" * filled + "░" * (width - filled)
+        sys.stdout.write(
+            f"\r  {BRIGHT_CYAN}◈ OVERALL PROGRESS:{RESET} [{GREEN}{bar}{RESET}] {GOLD}{current_pct:3d}%{RESET} {DIM}({current_cmd}/{total_cmds} cmds){RESET}"
+        )
+        sys.stdout.flush()
+        time.sleep(0.012)
+    if current_pct == 0:
+        bar = "░" * width
+        sys.stdout.write(
+            f"\r  {BRIGHT_CYAN}◈ OVERALL PROGRESS:{RESET} [{GREEN}{bar}{RESET}] {GOLD}  0%{RESET} {DIM}({current_cmd}/{total_cmds} cmds){RESET}"
+        )
+        sys.stdout.flush()
+    sys.stdout.write("\033[?25h")
 
 def run_animated(cmd, step_idx, total_steps):
-    short_cmd = cmd if len(cmd) <= 68 else cmd[:65] + "..."
+    short_cmd = cmd if len(cmd) <= 66 else cmd[:63] + "..."
     sys.stdout.write("\033[?25l")
     sys.stdout.flush()
 
@@ -193,7 +252,7 @@ def run_animated(cmd, step_idx, total_steps):
     while proc.poll() is None:
         elapsed = int(time.time() - start)
         spin = SPINNERS[i % len(SPINNERS)]
-        sys.stdout.write(f"\r  {CYAN}{spin}{RESET} {DIM}[{step_idx}/{total_steps}]{RESET} {BOLD}{short_cmd:<68}{RESET} {GOLD}({elapsed:02d}s){RESET}")
+        sys.stdout.write(f"\r  {CYAN}{spin}{RESET} {DIM}[{step_idx}/{total_steps}]{RESET} {BOLD}{short_cmd:<66}{RESET} {GOLD}({elapsed:02d}s){RESET}")
         sys.stdout.flush()
         i += 1
         time.sleep(0.08)
@@ -203,13 +262,34 @@ def run_animated(cmd, step_idx, total_steps):
     sys.stdout.write("\033[?25h")
 
     if proc.returncode == 0:
-        sys.stdout.write(f"\r  {GREEN}✔{RESET} {DIM}[{step_idx}/{total_steps}]{RESET} {short_cmd:<68} {GREEN}[DONE {elapsed}s]{RESET}\n")
+        sys.stdout.write(f"\r  {GREEN}✔{RESET} {DIM}[{step_idx}/{total_steps}]{RESET} {short_cmd:<66} {GREEN}[DONE {elapsed}s]{RESET}\n")
+        sys.stdout.flush()
+        return True
     else:
-        err_lines = (out or "").strip().splitlines()
-        last_err = err_lines[-1][:95] if err_lines else "Check console"
-        sys.stdout.write(f"\r  {GOLD}⚠{RESET} {DIM}[{step_idx}/{total_steps}]{RESET} {short_cmd:<68} {GOLD}[WARN {elapsed}s]{RESET}\n")
-        sys.stdout.write(f"     {DIM}↳ {last_err}{RESET}\n")
-    sys.stdout.flush()
+        reason = diagnose_error(out or "", proc.returncode)
+        err_lines = extract_real_error_lines(out or "")
+        sys.stdout.write(f"\r  {RED}✖{RESET} {DIM}[{step_idx}/{total_steps}]{RESET} {short_cmd:<66} {RED}[FAILED {elapsed}s | Exit {proc.returncode}]{RESET}\n")
+        sys.stdout.write(f"     {GOLD}↳ Diagnosis :{RESET} {reason}\n")
+        for el in err_lines:
+            sys.stdout.write(f"     {RED}↳ GCP Error :{RESET} {DIM}{el}{RESET}\n")
+        sys.stdout.flush()
+
+        with open(err_log_path, "a", encoding="utf-8") as ef:
+            ef.write(f"\n=== [Step {step_idx}] FAILED (Exit {proc.returncode}) ===\nCOMMAND: {cmd}\nDIAGNOSIS: {reason}\nOUTPUT:\n{out}\n")
+        return False
+
+def substitute_vars(cmd):
+    replacements = {
+        "<PROJECT_ID>": pid, "[PROJECT_ID]": pid, "YOUR_PROJECT_ID": pid, "$DEVSHELL_PROJECT_ID": pid,
+        "<REGION>": reg, "[REGION]": reg, "YOUR_REGION": reg, "$REGION": reg,
+        "<ZONE>": zone, "[ZONE]": zone, "YOUR_ZONE": zone, "$ZONE": zone,
+        "<BUCKET_NAME>": bkt, "[BUCKET_NAME]": bkt, "YOUR_BUCKET_NAME": bkt,
+        "<USERNAME>": user, "[USERNAME]": user, "YOUR_EMAIL": user
+    }
+    for k, v in replacements.items():
+        if v:
+            cmd = cmd.replace(k, v)
+    return cmd
 
 tasks = []
 
@@ -272,45 +352,78 @@ elif "GSP313" in text or "Create and Manage Cloud Resources: Challenge Lab" in t
         "gcloud compute forwarding-rules create http-content-rule --global --target-http-proxy=http-lb-proxy --ports=80"
     ]))
 
-# --- MODULE 4: UNIVERSAL GUIDED-LAB & NLP EXTRACTOR ---
+# --- MODULE 4: UNIVERSAL CLI EXTRACTOR & RESOURCE FALLBACK ---
 if not tasks:
     joined = re.sub(r"\\\s*\n\s*", " ", text)
-    prefixes = ("gcloud ", "bq ", "gsutil ", "kubectl ", "terraform ", "curl ", "git ", "mkdir ", "export ", "pip ", "pip3 ", "python ", "python3 ", "docker ", "helm ", "chmod ", "cp ", "mv ", "sed ", "cat ")
+    prefixes = (
+        "gcloud ", "bq ", "gsutil ", "kubectl ", "terraform ", "curl ",
+        "git ", "mkdir ", "export ", "pip ", "pip3 ", "python ", "python3 ",
+        "docker ", "helm ", "chmod ", "cp ", "mv ", "sed ", "cat ", "sudo ", "echo "
+    )
+    blocked = ("exit", "logout", "reboot", "shutdown", "poweroff")
     cmds = []
     for raw in joined.splitlines():
-        s = raw.strip()
-        if any(s.startswith(p) for p in prefixes) and not any(b in s.lower() for b in ("exit", "logout", "reboot", "shutdown")):
-            for k, v in {
-                "<PROJECT_ID>": pid, "[PROJECT_ID]": pid, "YOUR_PROJECT_ID": pid, "$DEVSHELL_PROJECT_ID": pid,
-                "<REGION>": reg, "[REGION]": reg, "YOUR_REGION": reg,
-                "<ZONE>": zone, "[ZONE]": zone, "YOUR_ZONE": zone,
-                "<BUCKET_NAME>": bkt, "[BUCKET_NAME]": bkt, "YOUR_BUCKET_NAME": bkt,
-                "<USERNAME>": user, "[USERNAME]": user
-            }.items():
-                s = s.replace(k, v)
+        s = re.sub(r"^[\s>$#`\-*]+", "", raw).strip()
+        if any(s.startswith(p) for p in prefixes) and not any(b in s.lower() for b in blocked):
+            s = substitute_vars(s)
             if s not in cmds:
                 cmds.append(s)
+
     if cmds:
         tasks.append((f"Auto-Extracted Lab Commands ({len(cmds)} steps)", cmds))
+    else:
+        fallback_cmds = []
+        bkts = re.findall(r"(?:create|make)\s+(?:a\s+)?(?:Cloud Storage\s+)?bucket\s+(?:named|called)?\s*`?([a-z0-9][a-z0-9._-]{2,62})`?", text, re.I)
+        for b in dict.fromkeys(bkts):
+            fallback_cmds.append(f"gcloud storage buckets create gs://{b} --location={reg}")
+
+        datasets = re.findall(r"(?:create|make)\s+(?:a\s+)?(?:BigQuery\s+)?dataset\s+(?:named|called)?\s*`?([a-zA-Z0-9_]+)`?", text, re.I)
+        for d in dict.fromkeys(datasets):
+            fallback_cmds.append(f"bq --location={reg} mk --dataset --force {pid}:{d}")
+
+        topics = re.findall(r"(?:create|publish to)\s+(?:a\s+)?(?:Pub/Sub\s+)?topic\s+(?:named|called)?\s*`?([a-zA-Z0-9._-]+)`?", text, re.I)
+        if topics:
+            fallback_cmds.append("gcloud services enable pubsub.googleapis.com --quiet")
+            for t in dict.fromkeys(topics):
+                fallback_cmds.append(f"gcloud pubsub topics create {t}")
+
+        if fallback_cmds:
+            tasks.append((f"Synthesized Resource Commands ({len(fallback_cmds)} steps)", fallback_cmds))
 
 if not tasks:
     print(f"  {GOLD}⚠ No CLI commands matched. Paste this Challenge Lab's text in chat to add its module!{RESET}")
 else:
     total_cmds = sum(len(c) for _, c in tasks)
     done_cmds = 0
+    passed_cmds = 0
+    failed_cmds = 0
     lab_start = time.time()
+
+    animate_progress_to(0, 0, total_cmds)
+    print("")
 
     for idx, (title, cmd_list) in enumerate(tasks, 1):
         print(f"  {MAGENTA}━━━ [STAGE {idx}/{len(tasks)}] {BOLD}{title}{RESET} {MAGENTA}━━━{RESET}")
         for c in cmd_list:
             done_cmds += 1
-            run_animated(c, done_cmds, total_cmds)
-        draw_progress(done_cmds, total_cmds, title)
+            ok = run_animated(c, done_cmds, total_cmds)
+            if ok:
+                passed_cmds += 1
+            else:
+                failed_cmds += 1
+            next_pct = 100 if done_cmds == total_cmds else min(99, int((done_cmds * 100) / max(total_cmds, 1)))
+            animate_progress_to(next_pct, done_cmds, total_cmds)
         print("")
 
     total_sec = int(time.time() - lab_start)
-    print(f"  {GREEN}╔════════════════════════════════════════════════════════════════════════╗{RESET}")
-    print(f"  {GREEN}║  ✅ LAB COMPLETED in {total_sec}s! Go to Google Skills -> 'Check my progress'  ║{RESET}")
-    print(f"  {GREEN}╚════════════════════════════════════════════════════════════════════════╝{RESET}")
-    print(f"  {DIM}Built by Yashwant Singh | LinkedIn: linkedin.com/in/yashwantsingh4115 | GitHub: github.com/yashwantsingh4115{RESET}\n")
+    if failed_cmds == 0:
+        print(f"  {GREEN}╔════════════════════════════════════════════════════════════════════════╗{RESET}")
+        print(f"  {GREEN}║  ✅ ALL {passed_cmds}/{total_cmds} COMMANDS SUCCEEDED in {total_sec}s! Click 'Check my progress'.  ║{RESET}")
+        print(f"  {GREEN}╚════════════════════════════════════════════════════════════════════════╝{RESET}")
+    else:
+        print(f"  {GOLD}╔════════════════════════════════════════════════════════════════════════╗{RESET}")
+        print(f"  {GOLD}║  ⚠ FINISHED with {passed_cmds} Passed & {failed_cmds} Failed ({total_sec}s) — See Errors Above   ║{RESET}")
+        print(f"  {GOLD}╚════════════════════════════════════════════════════════════════════════╝{RESET}")
+        print(f"  {DIM}Full error trace saved at: {err_log_path}{RESET}")
+    print(f"  {DIM}Made by Yashwant Singh | Repo: github.com/yashwantsingh4115/Google-Skills-Automator/tree/main | LinkedIn: linkedin.com/in/yashwantsingh4115{RESET}\n")
 PYEOF
