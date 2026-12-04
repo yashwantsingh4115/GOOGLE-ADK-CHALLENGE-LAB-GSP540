@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 #  GOOGLE SKILLS LABS AUTOMATOR — FULL ANIMATED CYBER-EDITION
-#  Zero API Key • Zero Login • Live Student Detection • Real Error Diagnostics
+#  Zero API Key • Zero Login • Auto API Enable • Heredoc + CLI + BigLake Runner
 #  Made by: Yashwant Singh (@yashwantsingh4115)
 #  LinkedIn : https://www.linkedin.com/in/yashwantsingh4115/
 #  GitHub   : https://github.com/yashwantsingh4115
@@ -84,7 +84,6 @@ fi
 
 gcloud config set project "$PROJECT_ID" --quiet 2>/dev/null
 
-# Auto-detect Student Name (from OAuth profile or formatted Qwiklabs student ID)
 RAW_NAME=$(python3 - << 'NAMEEOF' 2>/dev/null
 import os, json, subprocess, urllib.request
 
@@ -136,9 +135,9 @@ echo -e "  ${CYAN}╚═══════════════════�
 > /tmp/lab.txt
 > /tmp/automator_errors.log
 echo -e "  ${MAGENTA}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${RESET}"
-echo -e "  ${MAGENTA}┃${RESET} ${BOLD}📋 LAB INJECTION PROTOCOL (Zero Disconnect Unlimited Buffer)${RESET}             ${MAGENTA}┃${RESET}"
-echo -e "  ${MAGENTA}┃${RESET}  ${CYAN}1.${RESET} Lab page par Task 1 par click karein → ${BOLD}Ctrl+A${RESET} → ${BOLD}Ctrl+C${RESET}              ${MAGENTA}┃${RESET}"
-echo -e "  ${MAGENTA}┃${RESET}  ${CYAN}2.${RESET} Niche ${GOLD}ENTER${RESET} dabayein → Editor mein ${BOLD}Ctrl+V${RESET} → ${GOLD}Ctrl+X${RESET} → ${GOLD}Y${RESET} → ${GOLD}ENTER${RESET}    ${MAGENTA}┃${RESET}"
+echo -e "  ${MAGENTA}┃${RESET} ${BOLD}📋 LAB INJECTION PROTOCOL (All Tasks • Zero Disconnect Buffer)${RESET}        ${MAGENTA}┃${RESET}"
+echo -e "  ${MAGENTA}┃${RESET}  ${CYAN}1.${RESET} On the lab page, click inside Task 1 -> press ${BOLD}Ctrl+A${RESET} -> ${BOLD}Ctrl+C${RESET}      ${MAGENTA}┃${RESET}"
+echo -e "  ${MAGENTA}┃${RESET}  ${CYAN}2.${RESET} Press ${GOLD}ENTER${RESET} below -> paste (${BOLD}Ctrl+V${RESET}) -> save (${GOLD}Ctrl+X${RESET} -> ${GOLD}Y${RESET} -> ${GOLD}ENTER${RESET})  ${MAGENTA}┃${RESET}"
 echo -e "  ${MAGENTA}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${RESET}\n"
 
 read -rp "$(echo -e "  ${BRIGHT_CYAN}▶ Press ENTER to launch Nano Injection Buffer...${RESET}")" _ < /dev/tty
@@ -152,11 +151,11 @@ if [ ! -s /tmp/lab.txt ]; then
 fi
 
 echo ""
-boot_bar "Parsing & Synthesizing Lab Blueprint"
+boot_bar "Parsing & Synthesizing All Lab Tasks"
 echo ""
 
 # ==============================================================================
-# 3. ANIMATED PYTHON PARSER & LIVE EXECUTION ENGINE
+# 3. FULL-TASK PARSER, AUTO-API ENABLER & LIVE EXECUTION ENGINE
 # ==============================================================================
 python3 - << 'PYEOF'
 import os, re, sys, time, subprocess
@@ -235,7 +234,8 @@ def animate_progress_to(target_pct, current_cmd, total_cmds):
     sys.stdout.write("\033[?25h")
 
 def run_animated(cmd, step_idx, total_steps):
-    short_cmd = cmd if len(cmd) <= 66 else cmd[:63] + "..."
+    first_line = cmd.splitlines()[0].strip() if cmd.splitlines() else cmd
+    short_cmd = first_line if len(first_line) <= 66 else first_line[:63] + "..."
     sys.stdout.write("\033[?25l")
     sys.stdout.flush()
 
@@ -278,7 +278,7 @@ def run_animated(cmd, step_idx, total_steps):
             ef.write(f"\n=== [Step {step_idx}] FAILED (Exit {proc.returncode}) ===\nCOMMAND: {cmd}\nDIAGNOSIS: {reason}\nOUTPUT:\n{out}\n")
         return False
 
-def substitute_vars(cmd):
+def substitute_vars(s):
     replacements = {
         "<PROJECT_ID>": pid, "[PROJECT_ID]": pid, "YOUR_PROJECT_ID": pid, "$DEVSHELL_PROJECT_ID": pid,
         "<REGION>": reg, "[REGION]": reg, "YOUR_REGION": reg, "$REGION": reg,
@@ -288,8 +288,75 @@ def substitute_vars(cmd):
     }
     for k, v in replacements.items():
         if v:
-            cmd = cmd.replace(k, v)
-    return cmd
+            s = s.replace(k, v)
+    return s
+
+def extract_all_lab_steps(raw_text):
+    steps = []
+    lines = raw_text.splitlines()
+    i = 0
+    non_cmd_lines = []
+
+    while i < len(lines):
+        cleaned = re.sub(r"^[\s>$#`\-*]+", "", lines[i]).strip()
+        m = re.match(r"^(?:sudo\s+)?cat\s+<<\s*['\"]?([A-Za-z0-9_]+)['\"]?\s*>\s*(.+)$", cleaned)
+        if m:
+            delim = m.group(1)
+            header_cmd = substitute_vars(cleaned)
+            block_lines = [header_cmd]
+            i += 1
+            while i < len(lines):
+                body_line = lines[i]
+                if body_line.strip() == delim:
+                    block_lines.append(delim)
+                    i += 1
+                    break
+                block_lines.append(substitute_vars(body_line))
+                i += 1
+            steps.append("\n".join(block_lines))
+        else:
+            non_cmd_lines.append(lines[i])
+            i += 1
+
+    joined = re.sub(r"\\\s*\n\s*", " ", "\n".join(non_cmd_lines))
+    prefixes = (
+        "gcloud ", "bq ", "gsutil ", "kubectl ", "terraform ", "curl ",
+        "git ", "mkdir ", "export ", "pip ", "pip3 ", "python ", "python3 ",
+        "docker ", "helm ", "chmod ", "cp ", "mv ", "sed ", "sudo ", "echo "
+    )
+    blocked = ("exit", "logout", "reboot", "shutdown", "poweroff")
+
+    for raw in joined.splitlines():
+        s = re.sub(r"^[\s>$#`\-*]+", "", raw).strip()
+        if any(s.startswith(p) for p in prefixes) and not any(b in s.lower() for b in blocked):
+            s = substitute_vars(s)
+            if s not in steps:
+                steps.append(s)
+
+    apis = set(re.findall(r"\b([a-z0-9-]+\.googleapis\.com)\b", raw_text))
+    service_hints = {
+        "gcloud run": "run.googleapis.com",
+        "gcloud container": "container.googleapis.com",
+        "gcloud sql": "sqladmin.googleapis.com",
+        "gcloud pubsub": "pubsub.googleapis.com",
+        "gcloud functions": "cloudfunctions.googleapis.com",
+        "gcloud artifacts": "artifactregistry.googleapis.com",
+        "bq ": "bigquery.googleapis.com",
+        "connection_type=CLOUD_RESOURCE": "bigqueryconnection.googleapis.com",
+        "Lakehouse": "biglake.googleapis.com",
+        "gcloud compute": "compute.googleapis.com",
+    }
+    combined_cmds_str = "\n".join(steps) + "\n" + raw_text
+    for kw, api in service_hints.items():
+        if kw in combined_cmds_str:
+            apis.add(api)
+
+    if apis:
+        enable_cmd = f"gcloud services enable {' '.join(sorted(apis))} --project='{pid}' --quiet"
+        if enable_cmd not in steps:
+            steps.insert(0, enable_cmd)
+
+    return steps
 
 tasks = []
 
@@ -352,46 +419,51 @@ elif "GSP313" in text or "Create and Manage Cloud Resources: Challenge Lab" in t
         "gcloud compute forwarding-rules create http-content-rule --global --target-http-proxy=http-lb-proxy --ports=80"
     ]))
 
-# --- MODULE 4: UNIVERSAL CLI EXTRACTOR & RESOURCE FALLBACK ---
+# --- MODULE 4: BIGQUERY CLOUD RESOURCE CONNECTION & LAKEHOUSE TABLE ---
+elif re.search(r"user_data_connection|Cloud Resource connection|Lakehouse table", text, re.I):
+    conn_m = re.search(r"connection resource named\s+['\"]?([a-zA-Z0-9_-]+)['\"]?", text, re.I)
+    conn_name = conn_m.group(1) if conn_m else "user_data_connection"
+
+    loc_m = re.search(r"\b(us|eu|asia|us-central1|us-east1|us-east4|us-west1|europe-west1|asia-south1)\b", text)
+    bq_loc = loc_m.group(1) if loc_m else ("US" if reg.startswith("us-") else ("EU" if reg.startswith("eu-") else "US"))
+
+    ds_m = re.search(r"(?:dataset|schema)\s+(?:named|called|id)?\s*['\"]?([a-zA-Z0-9_]+)['\"]?", text, re.I)
+    tbl_m = re.search(r"(?:Lakehouse|external)?\s*table\s+(?:named|called|id)?\s*['\"]?([a-zA-Z0-9_]+)['\"]?", text, re.I)
+    gcs_m = re.search(r"(gs://[a-zA-Z0-9._/-]+)", text)
+
+    ds_name = ds_m.group(1) if ds_m else "lakehouse_ds"
+    tbl_name = tbl_m.group(1) if tbl_m else "lakehouse_table"
+    gcs_uri = gcs_m.group(1) if gcs_m else f"gs://{bkt}/*"
+
+    lh_cmds = [
+        f"gcloud services enable bigquery.googleapis.com bigqueryconnection.googleapis.com biglake.googleapis.com --project='{pid}' --quiet",
+        f"bq mk --connection --location='{bq_loc}' --project_id='{pid}' --connection_type=CLOUD_RESOURCE {conn_name} || true",
+        f"bq --location='{bq_loc}' mk --dataset --force {pid}:{ds_name} || true",
+        (
+            f"SA=$(bq show --format=json --connection '{pid}.{bq_loc}.{conn_name}' 2>/dev/null | python3 -c \"import sys,json; print(json.load(sys.stdin).get('cloudResource',{{}}).get('serviceAccountId',''))\"); "
+            f"[ -n \"$SA\" ] && gcloud projects add-iam-policy-binding '{pid}' --member=\"serviceAccount:${{SA}}\" --role='roles/storage.objectViewer' --quiet >/dev/null 2>&1 || true"
+        ),
+        (
+            f"bq query --use_legacy_sql=false --location='{bq_loc}' "
+            f"\"CREATE OR REPLACE EXTERNAL TABLE `{pid}.{ds_name}.{tbl_name}` "
+            f"WITH CONNECTION `{pid}.{bq_loc}.{conn_name}` "
+            f"OPTIONS (format = 'PARQUET', uris = ['{gcs_uri}']);\""
+        )
+    ]
+    extra_steps = extract_all_lab_steps(text)
+    merged = lh_cmds + [c for c in extra_steps if not c.startswith("gcloud services enable")]
+    tasks.append(("BigQuery Cloud Resource Connection & Lakehouse Setup", merged))
+
+# --- MODULE 5: FULL ALL-TASKS UNIVERSAL EXTRACTOR ---
 if not tasks:
-    joined = re.sub(r"\\\s*\n\s*", " ", text)
-    prefixes = (
-        "gcloud ", "bq ", "gsutil ", "kubectl ", "terraform ", "curl ",
-        "git ", "mkdir ", "export ", "pip ", "pip3 ", "python ", "python3 ",
-        "docker ", "helm ", "chmod ", "cp ", "mv ", "sed ", "cat ", "sudo ", "echo "
-    )
-    blocked = ("exit", "logout", "reboot", "shutdown", "poweroff")
-    cmds = []
-    for raw in joined.splitlines():
-        s = re.sub(r"^[\s>$#`\-*]+", "", raw).strip()
-        if any(s.startswith(p) for p in prefixes) and not any(b in s.lower() for b in blocked):
-            s = substitute_vars(s)
-            if s not in cmds:
-                cmds.append(s)
-
-    if cmds:
-        tasks.append((f"Auto-Extracted Lab Commands ({len(cmds)} steps)", cmds))
-    else:
-        fallback_cmds = []
-        bkts = re.findall(r"(?:create|make)\s+(?:a\s+)?(?:Cloud Storage\s+)?bucket\s+(?:named|called)?\s*`?([a-z0-9][a-z0-9._-]{2,62})`?", text, re.I)
-        for b in dict.fromkeys(bkts):
-            fallback_cmds.append(f"gcloud storage buckets create gs://{b} --location={reg}")
-
-        datasets = re.findall(r"(?:create|make)\s+(?:a\s+)?(?:BigQuery\s+)?dataset\s+(?:named|called)?\s*`?([a-zA-Z0-9_]+)`?", text, re.I)
-        for d in dict.fromkeys(datasets):
-            fallback_cmds.append(f"bq --location={reg} mk --dataset --force {pid}:{d}")
-
-        topics = re.findall(r"(?:create|publish to)\s+(?:a\s+)?(?:Pub/Sub\s+)?topic\s+(?:named|called)?\s*`?([a-zA-Z0-9._-]+)`?", text, re.I)
-        if topics:
-            fallback_cmds.append("gcloud services enable pubsub.googleapis.com --quiet")
-            for t in dict.fromkeys(topics):
-                fallback_cmds.append(f"gcloud pubsub topics create {t}")
-
-        if fallback_cmds:
-            tasks.append((f"Synthesized Resource Commands ({len(fallback_cmds)} steps)", fallback_cmds))
+    all_steps = extract_all_lab_steps(text)
+    if all_steps:
+        tasks.append((f"Complete Lab Execution ({len(all_steps)} full tasks/steps)", all_steps))
 
 if not tasks:
-    print(f"  {GOLD}⚠ No CLI commands matched. Paste this Challenge Lab's text in chat to add its module!{RESET}")
+    print(f"  {RED}✖ NO EXECUTABLE TASKS FOUND:{RESET} Could not detect Challenge Lab patterns or CLI commands.")
+    print(f"  {GOLD}↳ Reason :{RESET} Pasted text may be incomplete or belong to a pure GUI/console-only lab.")
+    print(f"  {CYAN}↳ Fix    :{RESET} Copy all tasks from the lab page (Ctrl+A -> Ctrl+C) and paste into the buffer.\n")
 else:
     total_cmds = sum(len(c) for _, c in tasks)
     done_cmds = 0
@@ -418,11 +490,11 @@ else:
     total_sec = int(time.time() - lab_start)
     if failed_cmds == 0:
         print(f"  {GREEN}╔════════════════════════════════════════════════════════════════════════╗{RESET}")
-        print(f"  {GREEN}║  ✅ ALL {passed_cmds}/{total_cmds} COMMANDS SUCCEEDED in {total_sec}s! Click 'Check my progress'.  ║{RESET}")
+        print(f"  {GREEN}║  ✅ ALL {passed_cmds}/{total_cmds} TASKS COMPLETED in {total_sec}s! Click 'Check my progress'.  ║{RESET}")
         print(f"  {GREEN}╚════════════════════════════════════════════════════════════════════════╝{RESET}")
     else:
         print(f"  {GOLD}╔════════════════════════════════════════════════════════════════════════╗{RESET}")
-        print(f"  {GOLD}║  ⚠ FINISHED with {passed_cmds} Passed & {failed_cmds} Failed ({total_sec}s) — See Errors Above   ║{RESET}")
+        print(f"  {GOLD}║  ⚠ FINISHED: {passed_cmds} Passed & {failed_cmds} Failed ({total_sec}s) — See Errors Above     ║{RESET}")
         print(f"  {GOLD}╚════════════════════════════════════════════════════════════════════════╝{RESET}")
         print(f"  {DIM}Full error trace saved at: {err_log_path}{RESET}")
     print(f"  {DIM}Made by Yashwant Singh | Repo: github.com/yashwantsingh4115/Google-Skills-Automator/tree/main | LinkedIn: linkedin.com/in/yashwantsingh4115{RESET}\n")
