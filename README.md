@@ -25,4 +25,4 @@
 Open **Google Cloud Shell** inside any active lab and run this single command:
 
 ```bash
-curl -sL [https://raw.githubusercontent.com/yashwantsingh4115/Google-Skills-Automator/main/shell.sh](https://raw.githubusercontent.com/yashwantsingh4115/Google-Skills-Automator/main/shell.sh) -o shell.sh && bash shell.sh
+curl -sL https://raw.githubusercontent.com/yashwantsingh4115/Google-Skills-Automator/main/shell.sh -o shell.sh && bash shell.sh
