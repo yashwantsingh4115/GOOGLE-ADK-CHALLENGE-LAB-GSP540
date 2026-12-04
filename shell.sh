@@ -63,7 +63,7 @@ done << 'BANNER'
 ╚══════════════════════════════════════════════════════════════════════════╝
 BANNER
 echo -e "${RESET}"
-type_line "  ⚡ GOOGLE SKILLS LABS AUTOMATOR — Engineered by Yashwant Singh (@yashwantsingh4115)" 0.01
+type_line "  ⚡ GOOGLE SKILLS LABS AUTOMATOR — Made by Yashwant Singh (@yashwantsingh4115)" 0.01
 echo -e "  ${BRIGHT_CYAN}🔗 LinkedIn :${RESET} ${DIM}https://www.linkedin.com/in/yashwantsingh4115/${RESET}"
 echo -e "  ${BRIGHT_CYAN}💻 GitHub   :${RESET} ${DIM}https://github.com/yashwantsingh4115${RESET}"
 echo -e "  ${DIM}──────────────────────────────────────────────────────────────────────────${RESET}"
